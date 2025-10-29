@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Login Pessoa Física - INAC{% endblock %}
+
+{% block content %}
+<div class="container">
+  <h2 class="text-center mb-4">Login - Pessoa Física</h2>
+  <form method="post" class="row g-3 mx-auto" style="max-width: 500px;">
+    {% csrf_token %}
+    <div class="col-12">
+      <label class="form-label">CPF ou Usuário</label>
+      <input type="text" name="username" class="form-control" placeholder="111.111.111-11 ou nome de usuário" required />
+    </div>
+    <div class="col-12">
+      <label class="form-label">Senha</label>
+      <input type="password" name="password" class="form-control" required />
+    </div>
+    <div class="col-12 text-center">
+      <button type="submit" class="btn btn-primary px-4">Entrar</button>
+      <a href="{% url 'login' %}" class="btn btn-outline-secondary ms-2">Voltar</a>
+    </div>
+    <div class="col-12 text-center">
+      <p class="mt-3">Não tem uma conta? <a href="{% url 'cadastro_fisica' %}">Cadastre-se aqui</a></p>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+<footer>
+  <div class="container">
+    <p class="mb-0">&copy; 2025 Instituto Nova Ágora de Cidadania</p>
+  </div>
+</footer>
+
+<script>
+  function alternarTema() {
+    document.body.classList.toggle('dark-mode');
+    localStorage.setItem('tema', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (localStorage.getItem('tema') === 'dark') {
+      document.body.classList.add('dark-mode');
+    }
+  });
+    // Nota: não interceptamos o submit do formulário aqui para não bloquear
+    // a autenticação server-side (Django). O formulário contém {% csrf_token %}
+    // e deve ser submetido normalmente ao servidor para autenticar e redirecionar.
+function loginGoogle(){
+  // trigger Google One Tap / prompt (fallback if button not rendered)
+  if(window.google && google.accounts && google.accounts.id){
+    google.accounts.id.prompt();
+  } else {
+    alert("Inicializando Google Sign-In... aguarde e tente novamente.");
+  }
+}
+
+</script>
+<script>
+  async function cadastrarPF() {
+  const nome = document.getElementById("nome").value;
+  const email = document.getElementById("email").value;
+  const cpf = document.getElementById("cpf").value;
+
+  // 1) cria a pessoa
+  const resPessoa = await fetch("http://127.0.0.1:8000/pessoas/", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ tipo:"F", nome, email })
+  });
+  const pessoa = await resPessoa.json();
+
+  // 2) cria dados PF
+  await fetch(`http://127.0.0.1:8000/pessoas/${pessoa.id}/fisica`, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ pessoa_id: pessoa.id, cpf })
+  });
+
+  alert("Cadastro PF realizado!");
+}
+
+</script>
+
+
+<script>
+const CLIENT_ID = "550224477335-7dgpm9243grem6os5uo2u1rmrl1k9icl.apps.googleusercontent.com"; // <-- substitua pelo seu client_id
+
+function handleCredentialResponse(response){
+  try{
+    const jwt = response.credential;
+    const parts = jwt.split('.');
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    console.log("Google payload:", payload);
+    // Aqui você pode enviar o token ao seu backend para autenticar/registrar o usuário.
+    // Exemplo (descomente e ajuste a URL do seu backend):
+    // fetch("http://127.0.0.1:8000/auth/google/", {
+    //   method: "POST",
+    //   headers: {"Content-Type":"application/json"},
+    //   body: JSON.stringify({ credential: jwt })
+    // }).then(r=>r.json()).then(data => { /* tratar resposta */ });
+
+    // Por ora vamos guardar os dados localmente e redirecionar
+    localStorage.setItem("google_user", JSON.stringify(payload));
+    window.location.href = "{% url 'perfil' %}";
+  }catch(e){
+    console.error(e);
+    alert("Erro no login com Google.");
+  }
+}
+
+function initializeGoogle(){
+  if(!window.google || !google.accounts || !google.accounts.id){
+    console.warn("Google Identity Services não carregou ainda.");
+    return;
+  }
+  google.accounts.id.initialize({
+    client_id: CLIENT_ID,
+    callback: handleCredentialResponse
+  });
+  // render button into container if present
+  const container = document.getElementById("googleSignInContainer");
+  if(container){
+    google.accounts.id.renderButton(container, { theme: "outline", size: "large", width: 240 });
+  }
+  // optionally show One Tap
+  // google.accounts.id.prompt();
+}
+
+window.addEventListener("load", () => {
+  // try init after load; script is async so wait a bit if not available
+  let tries = 0;
+  const t = setInterval(() => {
+    tries++;
+    if(window.google && google.accounts && google.accounts.id){
+      initializeGoogle();
+      clearInterval(t);
+    } else if(tries>10){
+      clearInterval(t);
+      console.warn("GSI não disponível após espera.");
+    }
+  }, 300);
+});
+</script>
+</body>
+</html>
